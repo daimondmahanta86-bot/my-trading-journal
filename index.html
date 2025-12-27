@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Trader Diamond | Divine Journal (Cloud)</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'], display: ['Cinzel', 'serif'] },
+                    colors: { krishna: { 900: '#0f1020', 800: '#141b35', 700: '#1e2952' }, radha: { gold: '#FFD700', orange: '#FB923C', pink: '#F472B6' }, peacock: { teal: '#0D9488', light: '#2DD4BF' } }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: #0f1020; background-image: radial-gradient(circle at 10% 20%, rgba(13, 148, 136, 0.1) 0%, transparent 20%), radial-gradient(circle at 90% 80%, rgba(255, 215, 0, 0.05) 0%, transparent 20%); color: #e2e8f0; }
+        ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: #141b35; } ::-webkit-scrollbar-thumb { background: linear-gradient(to bottom, #d97706, #FFD700); border-radius: 10px; }
+        .glass-panel { background: rgba(20, 27, 53, 0.6); backdrop-filter: blur(12px); border: 1px solid rgba(255, 215, 0, 0.1); box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3); }
+        .input-field { background: #0f1020; border: 1px solid #1e2952; color: white; padding: 0.75rem; border-radius: 0.5rem; width: 100%; outline: none; transition: all 0.3s; }
+        .input-field:focus { border-color: #FFD700; box-shadow: 0 0 10px rgba(255, 215, 0, 0.1); }
+        .checkbox-wrapper input:checked + div { background-color: #0D9488; border-color: #FFD700; }
+        .checkbox-wrapper input:checked + div svg { display: block; }
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%; background: #0D9488; border: 2px solid #FFD700; cursor: pointer; margin-top: -8px; box-shadow: 0 0 10px rgba(13, 148, 136, 0.5); }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #1e2952; border-radius: 2px; }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out; } @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        .text-gradient-gold { background: linear-gradient(to right, #FFD700, #F59E0B); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .progress-bar { transition: width 1s ease-in-out; }
+        .heatmap-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .heatmap-cell { aspect-ratio: 1; border-radius: 4px; transition: all 0.2s; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; background-color: #1e2952; border: 1px solid #1e2952; }
+        .calendar-day { min-height: 80px; background-color: #0f1020; transition: background-color 0.2s; }
+        .ticker-wrap { width: 100%; overflow: hidden; background-color: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 215, 0, 0.15); height: 44px; display: flex; align-items: center; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
+        .ticker { display: inline-block; white-space: nowrap; padding-right: 100%; box-sizing: content-box; animation: ticker 240s linear infinite; }
+        .ticker-item { display: inline-block; padding: 0 2rem; color: #FFD700; font-family: 'Cinzel', serif; font-size: 0.9rem; text-shadow: 0 0 5px rgba(255, 215, 0, 0.3); }
+        @keyframes ticker { 0% { transform: translate3d(100%, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } }
+        .typing-cursor::after { content: '|'; animation: blink 1s step-end infinite; } @keyframes blink { 50% { opacity: 0; } }
+
+        /* --- LOGIN & CLOUD STYLES --- */
+        #login-screen { position: fixed; inset: 0; background: #0f1020; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        #cloud-status { position: fixed; bottom: 10px; right: 10px; font-size: 10px; color: #aaa; z-index: 2000; background: rgba(0,0,0,0.8); padding: 5px 10px; border-radius: 20px; border: 1px solid #333; }
+
+        /* --- MOBILE FIXES --- */
+        @media (max-width: 768px) {
+            .md\:hidden { display: flex !important; }
+            #sidebar { position: fixed; height: 100vh; z-index: 50; }
+            
+            /* Grid Fixes for Mobile - Stacking Cards */
+            .grid-cols-4, .grid-cols-3, .grid-cols-5 { grid-template-columns: 1fr !important; }
+            .grid-cols-2 { grid-template-columns: 1fr !important; }
+            
+            /* Exception for Calculator mini-grid */
+            #calc-panel-grid { grid-template-columns: 1fr 1fr !important; }
+            
+            .glass-panel { padding: 1rem; margin-bottom: 1rem; }
+            h2 { font-size: 1.5rem !important; }
+            h3 { font-size: 1.2rem !important; }
+            .text-2xl { font-size: 1.25rem !important; }
+            .text-3xl { font-size: 1.5rem !important; }
+            
+            /* Table Scroll */
+            .overflow-x-auto { -webkit-overflow-scrolling: touch; }
+        }
+    </style>
+</head>
+<body class="antialiased h-screen w-screen flex flex-col md:flex-row overflow-hidden font-sans">
+
+    <div id="login-screen">
+        <div class="glass-panel p-8 rounded-xl text-center w-full max-w-sm border-t-4 border-radha-gold">
+            <h2 class="text-2xl font-display font-bold text-white mb-2">🔒 ACCESS VAULT</h2>
+            <p class="text-peacock-light text-xs mb-6">Trader Diamond's Secure Journal</p>
+            <input type="password" id="login-pass" class="input-field text-center text-xl mb-4" placeholder="Enter Code" inputmode="numeric">
+            <button onclick="checkLogin()" class="w-full py-3 bg-gradient-to-r from-radha-gold to-orange-500 text-black font-bold rounded-lg hover:shadow-lg transition-all">UNLOCK</button>
+            <p id="login-msg" class="text-red-500 text-xs mt-3 h-4"></p>
+        </div>
+    </div>
+
+    <div id="cloud-status">☁️ Waiting for Login...</div>
+
+    <div class="md:hidden flex items-center justify-between p-4 bg-krishna-800 border-b border-krishna-700 z-40">
+        <div class="text-xl font-bold font-display tracking-wider text-white">
+            <span class="text-gradient-gold">Trader</span>Diamond
+        </div>
+        <button onclick="toggleSidebar()" class="text-radha-gold hover:text-white transition-colors">
+            <i class="ph ph-list text-2xl"></i>
+        </button>
+    </div>
+
+    <aside id="sidebar" class="transform -translate-x-full md:relative md:translate-x-0 w-64 bg-krishna-800 border-r border-krishna-700 flex flex-col transition-transform duration-300 z-50 shadow-2xl absolute md:static h-full">
+        <div class="p-6 hidden md:block border-b border-krishna-700/50">
+            <h1 class="text-2xl font-bold font-display tracking-wider text-white">
+                <span class="text-gradient-gold">Trader</span>Diamond
+            </h1>
+            <p class="text-xs text-peacock-light mt-1 font-medium">Sat-Chit-Ananda Trading</p>
+        </div>
+
+        <nav class="flex-1 px-4 space-y-3 mt-6 overflow-y-auto">
+            <button onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg bg-peacock-teal/10 text-peacock-light border border-transparent hover:border-radha-gold/30 hover:bg-peacock-teal/20 transition-all">
+                <i class="ph ph-squares-four text-lg text-radha-gold"></i> Dashboard
+            </button>
+            <button onclick="switchTab('calendar')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-gray-400 hover:text-white hover:bg-krishna-700 transition-colors">
+                <i class="ph ph-calendar-blank text-lg text-radha-gold"></i> Calendar
+            </button>
+            <button onclick="switchTab('journal')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-gray-400 hover:text-white hover:bg-krishna-700 transition-colors">
+                <i class="ph ph-notebook text-lg text-radha-gold"></i> Trade Journal
+            </button>
+            <button onclick="switchTab('add-trade')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-gray-400 hover:text-white hover:bg-krishna-700 transition-colors">
+                <i class="ph ph-plus-circle text-lg text-radha-gold"></i> Add New Trade
+            </button>
+            <button onclick="switchTab('ai-insights')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-gray-400 hover:text-white hover:bg-krishna-700 transition-colors">
+                <i class="ph ph-magic-wand text-lg text-radha-gold"></i> AI Insights
+            </button>
+            <button onclick="switchTab('strategies')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-gray-400 hover:text-white hover:bg-krishna-700 transition-colors">
+                <i class="ph ph-strategy text-lg text-radha-gold"></i> Strategies
+            </button>
+            <button onclick="switchTab('challenges')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-gray-400 hover:text-white hover:bg-krishna-700 transition-colors">
+                <i class="ph ph-trophy text-lg text-radha-gold"></i> Challenges
+            </button>
+            <button onclick="switchTab('rules')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-gray-400 hover:text-white hover:bg-krishna-700 transition-colors">
+                <i class="ph ph-gavel text-lg text-radha-gold"></i> Rules
+            </button>
+            <button onclick="switchTab('mistakes')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-gray-400 hover:text-white hover:bg-krishna-700 transition-colors">
+                <i class="ph ph-warning-octagon text-lg text-radha-gold"></i> Mistakes
+            </button>
+            <button onclick="switchTab('analytics')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-lg text-gray-400 hover:text-white hover:bg-krishna-700 transition-colors">
+                <i class="ph ph-chart-line-up text-lg text-radha-gold"></i> Analytics
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-krishna-700 bg-krishna-900/50">
+            <div id="quote-box" class="text-xs text-peacock-light italic text-center p-3 bg-krishna-900 rounded border border-krishna-700 shadow-inner font-serif">Loading...</div>
+            <button onclick="forceSync()" class="mt-3 w-full text-xs text-gray-400 hover:text-radha-gold flex items-center justify-center gap-2 transition-colors">
+                <i class="ph ph-arrows-clockwise"></i> Force Sync
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 h-full overflow-y-auto relative p-4 md:p-8 scroll-smooth" id="main-content">
+        
+        <section id="view-dashboard" class="space-y-6 animate-fade-in pb-20">
+            <div class="ticker-wrap rounded-lg mb-6">
+                <div class="ticker" id="dashboard-ticker"></div>
+            </div>
+
+            <div class="glass-panel p-4 rounded-xl mb-6 flex items-center gap-4 border-l-4 border-radha-gold bg-gradient-to-r from-krishna-900 to-krishna-800">
+                <div class="p-3 bg-radha-gold/10 rounded-full"><i class="ph ph-hands-praying text-2xl text-radha-gold"></i></div>
+                <div>
+                    <h4 class="text-xs text-gray-400 uppercase tracking-widest font-bold">Today's Pledge</h4>
+                    <p id="daily-mantra" class="text-white font-display italic text-lg tracking-wide">Loading...</p>
+                </div>
+            </div>
+
+            <div id="overtrading-alert" class="hidden mb-6 bg-red-900/20 border border-red-500 rounded-lg p-4 flex items-center justify-center gap-3 animate-pulse">
+                <i class="ph ph-warning-octagon text-3xl text-red-500"></i>
+                <div class="text-center"><h3 class="text-red-400 font-bold text-lg font-display">OVERTRADING DETECTED</h3></div>
+            </div>
+            <div id="risk-alert" class="hidden mb-6 bg-orange-900/20 border border-orange-500 rounded-lg p-4 flex items-center justify-center gap-3 animate-pulse">
+                <i class="ph ph-siren text-3xl text-orange-500"></i>
+                <div class="text-center"><h3 class="text-orange-400 font-bold text-lg font-display">RISK LIMIT BREACHED</h3></div>
+            </div>
+
+            <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 border-b border-krishna-700 pb-4">
+                <div>
+                    <h2 class="text-3xl font-bold font-display text-white">Pranam, Trader.</h2>
+                    <p class="text-peacock-light text-sm mt-1">Focus on the process, detach from the result.</p>
+                </div>
+                <div class="mt-4 md:mt-0 text-right glass-panel px-4 py-2 rounded-lg border-radha-gold/30 cursor-pointer" onclick="setCapital()">
+                    <span class="block text-xs text-gray-400 uppercase tracking-widest">Account Balance</span>
+                    <span id="display-balance" class="text-xl font-mono text-radha-gold font-bold">₹0.00</span>
+                </div>
+            </header>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-blue-500 relative overflow-hidden group">
+                    <p class="text-gray-400 text-xs uppercase font-semibold">Trades Today</p>
+                    <div class="flex items-baseline gap-1 mt-1">
+                        <h3 id="stat-daily-count" class="text-2xl font-bold font-mono text-white">0</h3>
+                        <span class="text-sm text-gray-500">/</span><h3 id="stat-daily-limit" class="text-lg font-bold font-mono text-gray-400">4</h3>
+                    </div>
+                    <div class="w-full bg-krishna-900 h-1 mt-2 rounded-full overflow-hidden"><div id="daily-limit-bar" class="bg-blue-500 h-full w-0"></div></div>
+                </div>
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-orange-500 relative overflow-hidden group">
+                    <p class="text-gray-400 text-xs uppercase font-semibold">Daily Risk (2%)</p>
+                    <div class="flex items-baseline gap-1 mt-1">
+                        <h3 id="stat-daily-loss" class="text-2xl font-bold font-mono text-white">₹0</h3>
+                    </div>
+                    <div class="w-full bg-krishna-900 h-1 mt-2 rounded-full overflow-hidden"><div id="daily-risk-bar" class="bg-orange-500 h-full w-0"></div></div>
+                </div>
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-peacock-teal relative overflow-hidden group">
+                    <p class="text-gray-400 text-xs uppercase font-semibold">Net P&L</p>
+                    <h3 id="stat-pnl" class="text-2xl font-bold mt-1 font-mono text-peacock-light">₹0.00</h3>
+                </div>
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-radha-gold relative overflow-hidden group">
+                    <p class="text-gray-400 text-xs uppercase font-semibold">Win Rate</p>
+                    <h3 id="stat-winrate" class="text-2xl font-bold text-white mt-1 font-mono">0%</h3>
+                </div>
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-radha-pink relative overflow-hidden group">
+                    <p class="text-gray-400 text-xs uppercase font-semibold">Profit Factor</p>
+                    <h3 id="stat-pf" class="text-2xl font-bold text-white mt-1 font-mono">0.00</h3>
+                </div>
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-purple-500 relative overflow-hidden group">
+                    <p class="text-gray-400 text-xs uppercase font-semibold">Avg R:R</p>
+                    <h3 id="stat-rr" class="text-2xl font-bold text-white mt-1 font-mono">0:0</h3>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-xl p-6 shadow-lg shadow-black/20">
+                <div class="h-64 w-full"><canvas id="dashboardChart"></canvas></div>
+            </div>
+        </section>
+
+        <section id="view-add-trade" class="animate-fade-in max-w-4xl mx-auto pb-20 hidden">
+            <header class="mb-6 border-b border-krishna-700 pb-4">
+                <h2 class="text-2xl font-bold font-display text-white">Log Entry</h2>
+            </header>
+            <form id="tradeForm" onsubmit="handleTradeSubmit(event)" class="space-y-6">
+                <input type="hidden" id="edit-id" value="">
+                
+                <div class="glass-panel p-6 rounded-xl border border-peacock-teal/30">
+                    <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2 font-display"><i class="ph ph-brain text-radha-gold"></i> Mindset</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">Confidence</label>
+                            <div class="flex items-center gap-4">
+                                <input type="range" id="confidence" min="1" max="10" value="5" class="w-full" oninput="document.getElementById('conf-val').innerText = this.value">
+                                <span id="conf-val" class="font-bold text-radha-gold text-xl">5</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-2">Emotion</label>
+                            <select id="emotion" class="input-field"><option value="Neutral">😐 Neutral</option><option value="FOMO">😨 FOMO</option><option value="Greedy">🤑 Greedy</option><option value="Fearful">😰 Fearful</option><option value="Revenge">😡 Revenge</option></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-panel p-6 rounded-xl">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div><label class="block text-xs text-peacock-light mb-1">Date</label><input type="date" id="t-date" required class="input-field"></div>
+                        <div><label class="block text-xs text-peacock-light mb-1">Instrument</label><input type="text" id="t-instrument" required class="input-field uppercase"></div>
+                        <div><label class="block text-xs text-peacock-light mb-1">Type</label><select id="t-type" class="input-field" onchange="updateCalculations()"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></div>
+                        <div><label class="block text-xs text-peacock-light mb-1">Strategy</label><select id="t-setup" class="input-field"></select></div>
+                        <div><label class="block text-xs text-peacock-light mb-1">Quantity</label><input type="number" id="t-qty" required class="input-field" oninput="updateCalculations()"></div>
+                        <div><label class="block text-xs text-peacock-light mb-1">Entry</label><input type="number" step="0.05" id="t-entry" required class="input-field" oninput="updateCalculations()"></div>
+                        <div><label class="block text-xs text-red-400 mb-1">Stop Loss</label><input type="number" step="0.05" id="t-sl" class="input-field border-red-900/50" oninput="updateCalculations()"></div>
+                        <div><label class="block text-xs text-green-400 mb-1">Target</label><input type="number" step="0.05" id="t-target" class="input-field border-green-900/50" oninput="updateCalculations()"></div>
+                    </div>
+
+                    <div id="calc-panel-grid" class="mt-6 grid grid-cols-2 md:grid-cols-5 gap-4 bg-krishna-900/80 p-5 rounded-lg border border-krishna-700">
+                        <div class="text-center md:text-left"><span class="text-[10px] text-gray-500 uppercase">Capital</span><div id="calc-capital" class="text-lg font-mono text-white font-bold">₹0.00</div></div>
+                        <div class="text-center md:text-left"><span class="text-[10px] text-red-400 uppercase">Risk</span><div id="calc-risk" class="text-lg font-mono text-red-500 font-bold">₹0.00</div></div>
+                        <div class="text-center md:text-left"><span class="text-[10px] text-green-400 uppercase">Reward</span><div id="calc-reward" class="text-lg font-mono text-green-500 font-bold">₹0.00</div></div>
+                        <div class="text-center md:text-left"><span class="text-[10px] text-radha-gold uppercase">RR Ratio</span><div id="calc-rrr" class="text-lg font-mono text-radha-gold font-bold">0:0</div></div>
+                        <div class="text-center md:text-left"><span class="text-[10px] text-peacock-light uppercase">Realized P&L</span><div id="calc-pnl" class="text-xl font-mono text-gray-500 font-bold">--</div></div>
+                    </div>
+
+                    <div class="mt-6 pt-6 border-t border-krishna-700">
+                        <h4 class="text-sm font-semibold text-peacock-light mb-3">Rule Adherence</h4>
+                        <div id="rules-checklist-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <div class="mt-6 pt-6 border-t border-krishna-700">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div><label class="block text-xs text-gray-500 mb-1">Exit Price</label><input type="number" step="0.05" id="t-exit" class="input-field" oninput="updateCalculations()"></div>
+                            <div><label class="block text-xs text-gray-500 mb-1">Reason</label><select id="t-exit-reason" class="input-field"><option value="">--</option><option value="TARGET">Target</option><option value="SL">SL</option><option value="EARLY">Early</option></select></div>
+                            <div><label class="block text-xs text-gray-500 mb-1">Mistake</label><select id="t-mistake" class="input-field"></select></div>
+                            <div><label class="block text-xs text-gray-500 mb-1">Notes</label><input type="text" id="t-notes" class="input-field"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-4">
+                    <button type="button" onclick="resetForm()" class="px-6 py-3 rounded-lg border border-krishna-700 text-gray-400">Clear</button>
+                    <button type="submit" id="save-btn" class="flex-1 px-6 py-3 rounded-lg bg-gradient-to-r from-peacock-teal to-blue-600 text-white font-bold">Log Trade</button>
+                </div>
+            </form>
+        </section>
+
+        <section id="view-journal" class="animate-fade-in pb-20 hidden">
+            <header class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                <h2 class="text-2xl font-bold font-display text-white">Trade History</h2>
+                <input type="text" id="search-journal" onkeyup="renderJournalTable()" placeholder="Search..." class="input-field w-full md:w-64">
+            </header>
+            <div class="glass-panel rounded-xl overflow-hidden overflow-x-auto shadow-2xl">
+                <table class="w-full text-left border-collapse min-w-[600px]">
+                    <thead class="bg-krishna-900 text-xs text-peacock-light uppercase">
+                        <tr><th class="p-4">Date</th><th class="p-4">Instrument</th><th class="p-4">Strat</th><th class="p-4">Mood</th><th class="p-4 text-right">P&L</th><th class="p-4 text-center">Act</th></tr>
+                    </thead>
+                    <tbody id="journal-body" class="text-sm text-gray-300 divide-y divide-krishna-700/50"></tbody>
+                </table>
+                <div id="empty-state" class="hidden p-12 text-center text-gray-500">No trades yet.</div>
+            </div>
+        </section>
+
+        <section id="view-calendar" class="animate-fade-in pb-20 hidden">
+            <header class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold font-display text-white">Calendar</h2>
+                <div class="flex gap-4"><button onclick="changeCalendarMonth(-1)">❮</button><span id="cal-month-display" class="font-bold text-radha-gold"></span><button onclick="changeCalendarMonth(1)">❯</button></div>
+            </header>
+            <div id="calendar-grid" class="calendar-grid rounded-xl overflow-hidden"></div>
+        </section>
+
+        <section id="view-ai-insights" class="hidden animate-fade-in pb-20">
+            <h2 class="text-2xl font-bold font-display text-white mb-6">AI Analytics</h2>
+            <div class="glass-panel p-6 rounded-xl text-center">
+                <button onclick="generateAIAnalysis()" class="px-8 py-3 bg-gradient-to-r from-radha-gold to-orange-500 text-black font-bold rounded-lg">Analyze My Trading</button>
+                <div id="ai-loading" class="hidden py-4 text-gray-400">Thinking...</div>
+                <div id="ai-results" class="hidden mt-6 text-left space-y-4">
+                    <div id="ai-grade" class="text-4xl font-display font-bold"></div>
+                    <ul id="ai-strengths" class="text-green-400 list-disc list-inside"></ul>
+                    <ul id="ai-weaknesses" class="text-red-400 list-disc list-inside"></ul>
+                    <p id="ai-action-plan" class="text-gray-300 typing-cursor bg-krishna-900 p-4 rounded"></p>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-strategies" class="hidden animate-fade-in pb-20">
+            <h2 class="text-2xl font-display text-white mb-6">Strategies</h2>
+            <div id="strategy-cards-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+            <div class="glass-panel p-6 mt-6 rounded-xl">
+                <input id="new-strategy-name" placeholder="New Strategy" class="input-field w-full md:w-auto mb-2"><button onclick="addStrategy()" class="bg-peacock-teal px-4 py-2 rounded text-white ml-2">Add</button>
+            </div>
+        </section>
+
+        <section id="view-rules" class="hidden pb-20"><div class="glass-panel p-6 rounded-xl"><h2 class="text-white mb-4">Rules</h2><input id="new-rule-text" class="input-field mb-2" placeholder="Rule"><button onclick="addRule()" class="bg-peacock-teal px-4 py-2 rounded text-white">Add</button><div id="rules-table-body" class="mt-4 space-y-2"></div></div></section>
+        <section id="view-mistakes" class="hidden pb-20"><div class="glass-panel p-6 rounded-xl"><h2 class="text-white mb-4">Mistakes</h2><canvas id="mistakeDistChart" height="200"></canvas></div></section>
+        <section id="view-challenges" class="hidden pb-20"><div id="challenge-setup" class="glass-panel p-6 rounded-xl text-center"><h2 class="text-white">Start Challenge</h2><input id="chal-target" type="number" placeholder="Target" class="input-field mt-4"><button onclick="startChallenge()" class="bg-radha-gold text-black px-6 py-2 rounded mt-4">Start</button></div><div id="challenge-dashboard" class="hidden space-y-4"><div class="glass-panel p-6 rounded-xl"><h2 class="text-white">Active Challenge</h2><div class="w-full bg-krishna-900 h-4 rounded-full mt-4"><div id="chal-progress-bar" class="bg-radha-gold h-4 rounded-full" style="width:0%"></div></div><button onclick="resetChallenge()" class="text-red-400 text-xs mt-4">Reset</button></div></div></section>
+        <section id="view-analytics" class="hidden pb-20"><div class="glass-panel p-6 rounded-xl"><canvas id="equityChart"></canvas></div></section>
+
+    </main>
+
+    <div id="toast" class="fixed bottom-4 right-4 bg-krishna-800 border border-radha-gold text-white px-6 py-4 rounded-lg shadow-2xl transform translate-y-24 transition-transform z-50">Saved</div>
+
+    <script>
+        // --- FIREBASE SETUP ---
+        const firebaseConfig = { apiKey: "AIzaSyCLD87imksmqI2uENX4PVRDcnun3WxTdbk", authDomain: "mera-personal-data.firebaseapp.com", databaseURL: "https://mera-personal-data-default-rtdb.firebaseio.com", projectId: "mera-personal-data", storageBucket: "mera-personal-data.firebasestorage.app", messagingSenderId: "304579476606", appId: "1:304579476606:web:8fa78fee9cbe2f301f2c2f" };
+        let dbRef, isCloudActive = false;
+
+        function checkLogin() {
+            if(document.getElementById('login-pass').value === "1234") {
+                document.getElementById('login-screen').style.display='none';
+                initFirebase();
+            } else { document.getElementById('login-msg').innerText = "INVALID CODE"; }
+        }
+
+        function initFirebase() {
+            try {
+                if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+                dbRef = firebase.database().ref('trader_diamond_ultimate'); // UNIQUE PATH
+                document.getElementById('cloud-status').innerText = "☁️ Syncing...";
+                const originalSetItem = localStorage.setItem;
+                localStorage.setItem = function(k, v) { originalSetItem.apply(this, arguments); if(isCloudActive) dbRef.child(k).set(v); };
+                const originalRemoveItem = localStorage.removeItem;
+                localStorage.removeItem = function(k) { originalRemoveItem.apply(this, arguments); if(isCloudActive) dbRef.child(k).remove(); };
+                
+                dbRef.once('value', (snap) => {
+                    const data = snap.val();
+                    if(data) Object.keys(data).forEach(k => originalSetItem.call(localStorage, k, data[k]));
+                    isCloudActive = true;
+                    document.getElementById('cloud-status').innerText = "☁️ Online";
+                    document.getElementById('cloud-status').style.color = "#00ffcc";
+                    initApp();
+                });
+            } catch(e) { initApp(); }
+        }
+        function forceSync() { location.reload(); }
+
+        // --- APP DATA ---
+        let trades=[], rules=[], mistakeTypes=[], strategyList=[], settings={initialCapital:0}, activeChallenge=null;
+        let currentCalendarDate = new Date();
+        const dailyMantras = ["Sunday: Reflect.", "Monday: New Opportunities.", "Tuesday: Patience.", "Wednesday: Logic.", "Thursday: Respect Market.", "Friday: Contentment.", "Saturday: Review."];
+        const krishnaTickerQuotes = ["Perform duty without attachment.", "Mind is restless, subdue it.", "Market is the teacher."];
+
+        const defaultRules=[{id:'r1',text:'Wait for confirmation',category:'Entry',active:true},{id:'r2',text:'Follow risk management',category:'Risk',active:true}];
+        const defaultMistakes=[{id:'NONE',name:'No Mistake'},{id:'FOMO',name:'FOMO'},{id:'REVENGE',name:'Revenge'}];
+        const defaultStrategies=['Breakout','Reversal','Trend','Scalp'];
+
+        function initApp() {
+            trades = JSON.parse(localStorage.getItem('apex_journal_trades')) || [];
+            rules = JSON.parse(localStorage.getItem('apex_journal_rules')) || defaultRules;
+            mistakeTypes = JSON.parse(localStorage.getItem('apex_journal_mistakes')) || defaultMistakes;
+            strategyList = JSON.parse(localStorage.getItem('apex_journal_strategies')) || defaultStrategies;
+            settings = JSON.parse(localStorage.getItem('apex_journal_settings')) || {initialCapital:0, maxDailyTrades:4};
+            activeChallenge = JSON.parse(localStorage.getItem('apex_journal_challenge')) || null;
+
+            // Sort trades
+            trades.sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+            setTodayDate(); loadQuote(); initTicker(); updateDashboard();
+            renderJournalTable(); renderRuleCheckboxes(); populateDropdowns(); renderStrategiesAnalysis(); 
+            initChallengeView(); renderCalendar(new Date().getFullYear(), new Date().getMonth());
+            renderRulesAnalysis(); renderMistakesAnalysis(); renderAnalytics();
+            
+            // Fix Sidebar on Mobile
+            if(window.innerWidth<768) toggleSidebar();
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('section').forEach(s=>s.classList.add('hidden'));
+            document.getElementById('view-'+id).classList.remove('hidden');
+            if(id==='journal') renderJournalTable();
+            if(id==='calendar') renderCalendar(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth());
+            if(window.innerWidth<768) document.getElementById('sidebar').classList.add('-translate-x-full');
+        }
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('-translate-x-full'); }
+
+        // --- CORE LOGIC ---
+        function setTodayDate() { document.getElementById('t-date').value = new Date().toISOString().split('T')[0]; }
+        function loadQuote() { document.getElementById('quote-box').innerText = krishnaTickerQuotes[Math.floor(Math.random()*krishnaTickerQuotes.length)]; }
+        function initTicker() { 
+            const t=document.getElementById('dashboard-ticker'); 
+            krishnaTickerQuotes.forEach(q=> { const d=document.createElement('div'); d.className='ticker-item'; d.innerText="✨ "+q; t.appendChild(d); }); 
+        }
+        function setCapital() { 
+            const c=prompt("Capital:", settings.initialCapital); 
+            if(c) { settings.initialCapital=parseFloat(c); localStorage.setItem('apex_journal_settings',JSON.stringify(settings)); updateDashboard(); } 
+        }
+        function setDailyLimit() {
+            const l=prompt("Daily Trade Limit:", settings.maxDailyTrades);
+            if(l) { settings.maxDailyTrades=parseInt(l); localStorage.setItem('apex_journal_settings',JSON.stringify(settings)); updateDashboard(); }
+        }
+
+        function updateDashboard() {
+            const todayStr = new Date().toISOString().split('T')[0];
+            const todayTrades = trades.filter(t=>t.date===todayStr);
+            const totalPnl = trades.reduce((a,b)=>a+(b.pnl||0),0);
+            const bal = (settings.initialCapital||0) + totalPnl;
+            
+            document.getElementById('display-balance').innerText = "₹"+bal.toLocaleString();
+            document.getElementById('daily-mantra').innerText = dailyMantras[new Date().getDay()];
+            
+            // Cards
+            document.getElementById('stat-daily-count').innerText = todayTrades.length;
+            document.getElementById('stat-daily-limit').innerText = settings.maxDailyTrades;
+            document.getElementById('daily-limit-bar').style.width = Math.min(100, (todayTrades.length/settings.maxDailyTrades)*100)+"%";
+            
+            const todayPnl = todayTrades.reduce((a,b)=>a+(b.pnl||0),0);
+            const prevBal = bal - todayPnl;
+            const riskLim = prevBal * 0.02;
+            document.getElementById('stat-daily-loss').innerText = "₹"+Math.abs(todayPnl);
+            document.getElementById('daily-risk-bar').style.width = Math.min(100, (Math.abs(Math.min(0,todayPnl))/riskLim)*100)+"%";
+            
+            if(todayTrades.length > settings.maxDailyTrades) document.getElementById('overtrading-alert').classList.remove('hidden');
+            if(todayPnl < -riskLim) document.getElementById('risk-alert').classList.remove('hidden');
+
+            document.getElementById('stat-pnl').innerText = "₹"+totalPnl.toFixed(2);
+            const wins = trades.filter(t=>t.pnl>0).length;
+            const wr = trades.length ? ((wins/trades.length)*100).toFixed(1) : 0;
+            document.getElementById('stat-winrate').innerText = wr+"%";
+
+            // Chart
+            const ctx = document.getElementById('dashboardChart').getContext('2d');
+            const rec = trades.slice(0,10).reverse();
+            if(window.dashChart) window.dashChart.destroy();
+            window.dashChart = new Chart(ctx, {
+                type:'bar', data:{labels:rec.map(t=>t.instrument), datasets:[{data:rec.map(t=>t.pnl), backgroundColor:rec.map(t=>t.pnl>0?'#2DD4BF':'#ef4444')}]},
+                options:{plugins:{legend:false}, scales:{x:{display:false}, y:{grid:{color:'#1e2952'}}}}
+            });
+        }
+
+        // --- TRADING FORM ---
+        function calcRisk() {
+            const qty=parseFloat(document.getElementById('t-qty').value)||0;
+            const ent=parseFloat(document.getElementById('t-entry').value)||0;
+            const sl=parseFloat(document.getElementById('t-sl').value)||0;
+            const tgt=parseFloat(document.getElementById('t-target').value)||0;
+            const exit=parseFloat(document.getElementById('t-exit').value)||0;
+            const type=document.getElementById('t-type').value;
+
+            document.getElementById('calc-capital').innerText = "₹"+(qty*ent).toFixed(0);
+            const risk = Math.abs(ent-sl)*qty;
+            document.getElementById('calc-risk').innerText = "₹"+risk.toFixed(0);
+            const rew = Math.abs(tgt-ent)*qty;
+            document.getElementById('calc-reward').innerText = "₹"+rew.toFixed(0);
+            document.getElementById('calc-rrr').innerText = "1:"+(risk? (rew/risk).toFixed(1) : 0);
+            
+            let pnl = 0;
+            if(exit) pnl = (type==='BUY' ? exit-ent : ent-exit)*qty;
+            document.getElementById('calc-pnl').innerText = exit ? "₹"+pnl.toFixed(0) : "--";
+            if(exit) document.getElementById('calc-pnl').className = pnl>=0 ? "text-xl font-mono text-green-400 font-bold" : "text-xl font-mono text-red-400 font-bold";
+        }
+        function updateCalculations() { calcRisk(); }
+
+        function handleTradeSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-id').value || Date.now().toString();
+            const type = document.getElementById('t-type').value;
+            const ent = parseFloat(document.getElementById('t-entry').value);
+            const exit = parseFloat(document.getElementById('t-exit').value)||0;
+            const qty = parseFloat(document.getElementById('t-qty').value);
+            
+            let pnl = 0; if(exit) pnl = (type==='BUY' ? exit-ent : ent-exit)*qty;
+            
+            const checks = []; document.querySelectorAll('input[name="trade-rules"]:checked').forEach(c=>checks.push(c.value));
+
+            const trade = {
+                id, date:document.getElementById('t-date').value, instrument:document.getElementById('t-instrument').value.toUpperCase(),
+                type, setup:document.getElementById('t-setup').value, qty, entry:ent, sl:document.getElementById('t-sl').value, target:document.getElementById('t-target').value,
+                exit, reason:document.getElementById('t-exit-reason').value, mistake:document.getElementById('t-mistake').value, notes:document.getElementById('t-notes').value,
+                confidence:document.getElementById('confidence').value, emotion:document.getElementById('emotion').value, pnl, rules:checks
+            };
+
+            const idx = trades.findIndex(t=>t.id==id);
+            if(idx>-1) trades[idx]=trade; else trades.push(trade);
+            
+            localStorage.setItem('apex_journal_trades', JSON.stringify(trades));
+            resetForm(); switchTab('journal'); showToast("Trade Logged");
+        }
+
+        function resetForm() { document.getElementById('tradeForm').reset(); document.getElementById('edit-id').value=''; setTodayDate(); }
+        function editTrade(id) {
+            const t = trades.find(x=>x.id==id); if(!t) return;
+            document.getElementById('edit-id').value = t.id;
+            document.getElementById('t-date').value = t.date;
+            document.getElementById('t-instrument').value = t.instrument;
+            document.getElementById('t-qty').value = t.qty;
+            document.getElementById('t-entry').value = t.entry;
+            document.getElementById('t-sl').value = t.sl;
+            document.getElementById('t-target').value = t.target;
+            document.getElementById('t-exit').value = t.exit;
+            switchTab('add-trade');
+        }
+        function deleteTrade(id) { if(confirm('Delete?')) { trades=trades.filter(t=>t.id!=id); localStorage.setItem('apex_journal_trades',JSON.stringify(trades)); renderJournalTable(); } }
+
+        function renderJournalTable() {
+            const b = document.getElementById('journal-body'); b.innerHTML='';
+            const s = document.getElementById('search-journal').value.toLowerCase();
+            trades.filter(t=>t.instrument.toLowerCase().includes(s)).forEach(t=>{
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-krishna-800 border-b border-krishna-700/50";
+                tr.innerHTML = `<td class="p-4 text-gray-400 font-mono">${t.date}</td><td class="p-4 font-bold text-white">${t.instrument} <span class="text-xs ${t.type==='BUY'?'text-blue-400':'text-orange-400'}">${t.type}</span></td><td class="p-4 text-xs">${t.setup}</td><td class="p-4 text-center text-xs">${t.emotion}</td><td class="p-4 text-right font-mono ${t.pnl>=0?'text-green-400':'text-red-400'}">${t.exit?t.pnl:'OPEN'}</td><td class="p-4 text-center"><button onclick="editTrade('${t.id}')">✏️</button> <button onclick="deleteTrade('${t.id}')">🗑️</button></td>`;
+                b.appendChild(tr);
+            });
+        }
+
+        // --- EXTRAS ---
+        function renderRuleCheckboxes() {
+            const c = document.getElementById('rules-checklist-container'); c.innerHTML='';
+            rules.forEach(r=>{ c.innerHTML+=`<label class="flex items-center gap-2 p-2 bg-krishna-900 rounded"><input type="checkbox" name="trade-rules" value="${r.id}" class="accent-peacock-teal text-black"> <span class="text-xs text-gray-300">${r.text}</span></label>`; });
+        }
+        function populateDropdowns() {
+            const s=document.getElementById('t-setup'), m=document.getElementById('t-mistake'); s.innerHTML=''; m.innerHTML='';
+            strategyList.forEach(x=>s.innerHTML+=`<option>${x}</option>`);
+            mistakeTypes.forEach(x=>m.innerHTML+=`<option value="${x.id}">${x.name}</option>`);
+        }
+        function renderCalendar(y, m) {
+            const c=document.getElementById('calendar-grid'); c.innerHTML='';
+            const d=new Date(y,m+1,0).getDate(); const f=new Date(y,m,1).getDay();
+            document.getElementById('cal-month-display').innerText=`${new Date(y,m).toLocaleString('default',{month:'long'})} ${y}`;
+            for(let i=0;i<f;i++) c.innerHTML+=`<div class="calendar-day bg-krishna-900/50"></div>`;
+            for(let i=1;i<=d;i++) {
+                const dayStr = `${y}-${String(m+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
+                const dt = trades.filter(t=>t.date===dayStr && t.exit);
+                const dpnl = dt.reduce((a,b)=>a+b.pnl,0);
+                const col = dt.length>0 ? (dpnl>=0?'bg-green-900/30 border-green-500':'bg-red-900/30 border-red-500') : '';
+                c.innerHTML+=`<div class="calendar-day ${col} border border-transparent"><div class="flex justify-between"><span>${i}</span></div><div class="${dpnl>=0?'text-green-400':'text-red-400'} font-bold">${dt.length?dpnl:''}</div></div>`;
+            }
+        }
+        function changeCalendarMonth(d) { currentCalendarDate.setMonth(currentCalendarDate.getMonth()+d); renderCalendar(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth()); }
+
+        function startChallenge() {
+            const t = parseFloat(document.getElementById('chal-target').value);
+            if(t) { activeChallenge={target:t, start:settings.initialCapital, active:true}; localStorage.setItem('apex_journal_challenge',JSON.stringify(activeChallenge)); initChallengeView(); }
+        }
+        function initChallengeView() {
+            if(activeChallenge) {
+                document.getElementById('challenge-setup').classList.add('hidden'); document.getElementById('challenge-dashboard').classList.remove('hidden');
+                const curr = (settings.initialCapital + trades.reduce((a,b)=>a+(b.pnl||0),0));
+                const pct = Math.min(100, Math.max(0, ((curr-activeChallenge.start)/(activeChallenge.target-activeChallenge.start))*100));
+                document.getElementById('chal-progress-bar').style.width = pct+"%";
+            } else { document.getElementById('challenge-setup').classList.remove('hidden'); document.getElementById('challenge-dashboard').classList.add('hidden'); }
+        }
+        function resetChallenge() { activeChallenge=null; localStorage.removeItem('apex_journal_challenge'); initChallengeView(); }
+
+        function generateAIAnalysis() {
+            document.getElementById('ai-loading').classList.remove('hidden');
+            setTimeout(()=>{
+                document.getElementById('ai-loading').classList.add('hidden'); document.getElementById('ai-results').classList.remove('hidden');
+                const wins=trades.filter(t=>t.pnl>0).length, loss=trades.length-wins;
+                document.getElementById('ai-grade').innerText = wins>loss ? "Grade: B+" : "Grade: C-";
+                document.getElementById('ai-grade').className = wins>loss ? "text-4xl font-bold text-green-400" : "text-4xl font-bold text-red-400";
+                document.getElementById('ai-strengths').innerHTML = `<li>Logged ${trades.length} trades consistency.</li>`;
+                document.getElementById('ai-weaknesses').innerHTML = loss>wins ? `<li>Win rate is low (${((wins/trades.length)*100).toFixed(0)}%). Review strategy.</li>` : `<li>Watch out for overtrading.</li>`;
+                document.getElementById('ai-action-plan').innerText = "Focus on A+ setups only next week.";
+            }, 1500);
+        }
+
+        // Charts
+        function renderStrategiesAnalysis() {
+            const d=document.getElementById('strategy-cards-container'); d.innerHTML='';
+            strategyList.forEach(s=>{
+                const st = trades.filter(t=>t.setup===s); const p = st.reduce((a,b)=>a+(b.pnl||0),0);
+                d.innerHTML+=`<div class="glass-panel p-4 rounded border-t-4 ${p>=0?'border-green-500':'border-red-500'}"><h3>${s}</h3><p class="text-2xl font-bold text-white">₹${p}</p><p class="text-xs text-gray-400">${st.length} trades</p></div>`;
+            });
+        }
+        function renderRulesAnalysis() {
+            const b=document.getElementById('rules-table-body'); b.innerHTML='';
+            rules.forEach(r=>{ b.innerHTML+=`<div class="flex justify-between bg-krishna-900 p-2 rounded"><span>${r.text}</span><span class="text-xs text-gray-500">${r.category}</span></div>`; });
+        }
+        function addRule() { const t=document.getElementById('new-rule-text').value; if(t) { rules.push({id:'r'+Date.now(), text:t, category:'Custom', active:true}); localStorage.setItem('apex_journal_rules',JSON.stringify(rules)); renderRuleCheckboxes(); renderRulesAnalysis(); } }
+        function renderMistakesAnalysis() {
+            const ctx=document.getElementById('mistakeDistChart').getContext('2d');
+            const counts={}; trades.forEach(t=>{if(t.mistake!=='NONE') counts[t.mistake]=(counts[t.mistake]||0)+1;});
+            new Chart(ctx,{type:'doughnut',data:{labels:Object.keys(counts),datasets:[{data:Object.values(counts),backgroundColor:['#ef4444','#f59e0b','#3b82f6']}]}});
+        }
+        function renderAnalytics() {
+            const ctx=document.getElementById('equityChart').getContext('2d');
+            let b=settings.initialCapital; const data=trades.slice().reverse().map(t=>{b+=t.pnl; return b;});
+            new Chart(ctx,{type:'line',data:{labels:trades.slice().reverse().map(t=>t.date),datasets:[{label:'Equity',data:data,borderColor:'#FFD700'}]}});
+        }
+        function showToast(m) { const t=document.getElementById('toast'); t.innerText=m; t.classList.remove('translate-y-24'); setTimeout(()=>t.classList.add('translate-y-24'),3000); }
+        function addStrategy() { const s=document.getElementById('new-strategy-name').value; if(s){strategyList.push(s); localStorage.setItem('apex_journal_strategies',JSON.stringify(strategyList)); populateDropdowns(); renderStrategiesAnalysis();} }
+
+    </script>
+</body>
+</html>
